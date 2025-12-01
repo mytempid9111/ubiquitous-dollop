@@ -1,0 +1,52 @@
+# ================================
+#   WINDOWS SELF-HOSTED RUNNER + RDP
+#   Unlimited Time – No Auto Shutdown
+# ================================
+
+Write-Host "== Enabling Remote Desktop =="
+
+Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' `
+    -Name "fDenyTSConnections" -Value 0 -Force
+
+Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+
+Write-Host "== Creating RDP User =="
+
+$password = "RdpUser@123" | ConvertTo-SecureString -AsPlainText -Force
+New-LocalUser -Name "RDP" -Password $password -AccountNeverExpires
+Add-LocalGroupMember -Group "Administrators" -Member "RDP"
+
+Write-Host "User RDP Created (Password: RdpUser@123)"
+
+# ================================
+#  INSTALL GITHUB SELF-HOSTED RUNNER
+# ================================
+Write-Host "== Installing GitHub Runner =="
+
+$runnerUrl = "https://github.com/actions/runner/releases/download/v2.316.0/actions-runner-win-x64-2.316.0.zip"
+$runnerDir = "C:\GitHub-Runner"
+
+New-Item -ItemType Directory -Force -Path $runnerDir | Out-Null
+Invoke-WebRequest -Uri $runnerUrl -OutFile "$runnerDir\runner.zip"
+Expand-Archive -Path "$runnerDir\runner.zip" -DestinationPath $runnerDir -Force
+
+# =====================================
+# GITHUB TOKEN + REPO URL INPUT
+# =====================================
+
+$repoUrl = Read-Host "Enter GitHub Repo URL (Example: https://github.com/username/repo)"
+$token   = Read-Host "Enter GitHub Runner Token"
+
+cd $runnerDir
+
+cmd.exe /c ".\config.cmd --url $repoUrl --token $token --name WIN-RUNNER --runasservice"
+
+Write-Host "== Starting GitHub Runner Service =="
+
+Start-Service actions.runner*
+
+Write-Host "`n================================"
+Write-Host "  SELF-HOSTED RUNNER INSTALLED"
+Write-Host "  RDP USER: RDP"
+Write-Host "  PASSWORD: RdpUser@123"
+Write-Host "================================"
